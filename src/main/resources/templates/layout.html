@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-GB" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Invoice Check'">Invoice Check</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" th:href="@{/app.css}">
+</head>
+<body>
+<header th:fragment="header" class="site-header">
+    <div class="bar">
+        <a class="brand" th:href="@{/}">Invoice Check</a>
+        <span class="council" th:if="${settings}" th:text="${settings.councilName()}">Council</span>
+        <span class="demo-note">Demo. Use made-up invoices only: files are sent to Google Gemini and anyone with this link can see them.</span>
+    </div>
+</header>
+
+<div th:fragment="messages" aria-live="polite">
+    <p class="message problem" th:each="problem : ${problems}" th:text="${problem}">Problem</p>
+    <p class="message done" th:if="${done}" th:text="${done}">Done</p>
+</div>
+
+<th:block th:fragment="verdict(invoice)">
+    <span class="tag wait" th:if="${invoice.status.name() == 'PROCESSING'}">Reading…</span>
+    <span class="tag blocked" th:if="${invoice.status.name() == 'FAILED'}">Could not be read</span>
+    <span class="tag safe" th:if="${invoice.status.name() == 'APPROVED'}">Approved</span>
+    <span class="tag wait" th:if="${invoice.status.name() == 'REJECTED'}">Rejected</span>
+    <span class="tag" th:if="${invoice.status.name() == 'IN_REVIEW'}"
+          th:classappend="${invoice.verdict.name().toLowerCase()}" th:text="${invoice.verdict.label}">Safe to approve</span>
+</th:block>
+</body>
+</html>

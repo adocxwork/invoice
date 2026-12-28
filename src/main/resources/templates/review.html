@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en-GB" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Invoice #' + ${invoice.id})}"></head>
+<body th:with="status=${invoice.status.name()}, editable=${invoice.status.name() == 'IN_REVIEW' or invoice.status.name() == 'FAILED'}">
+<header th:replace="~{layout :: header}"></header>
+<main class="page wide">
+    <p class="back"><a th:href="@{/}">← All invoices</a></p>
+    <div th:replace="~{layout :: messages}"></div>
+
+    <div class="workspace">
+        <section class="document" aria-label="Original document">
+            <iframe th:if="${invoice.contentType == 'application/pdf'}" th:src="@{/invoices/{id}/file(id=${invoice.id})} + '#navpanes=0&amp;view=FitH'"
+                    title="Original document"></iframe>
+            <a th:unless="${invoice.contentType == 'application/pdf'}" th:href="@{/invoices/{id}/file(id=${invoice.id})}" target="_blank">
+                <img th:src="@{/invoices/{id}/file(id=${invoice.id})}" alt="Original document. Open full size in a new tab."></a>
+            <p class="file"><a th:href="@{/invoices/{id}/file(id=${invoice.id})}" target="_blank"
+                               th:text="${invoice.originalFilename}">file.pdf</a></p>
+        </section>
+
+        <div class="reading">
+            <section class="verdict wait" th:if="${status == 'PROCESSING'}">
+                <h1>Reading the document…</h1>
+                <p>This usually takes a few seconds. The page updates by itself.</p>
+            </section>
+
+            <section class="verdict blocked" th:if="${status == 'FAILED'}">
+                <h1>Could not be read</h1>
+                <p th:text="${invoice.failureReason}">Reason</p>
+                <form method="post" th:action="@{/invoices/{id}/read-again(id=${invoice.id})}">
+                    <button type="submit">Try again</button>
+                </form>
+            </section>
+
+            <section class="verdict" th:if="${status == 'IN_REVIEW'}" th:with="v=${assessment.verdict()}"
+                     th:classappend="${v.name().toLowerCase()}">
+                <h1 th:text="${v.label}">Safe to approve</h1>
+                <p th:if="${v.name() == 'SAFE'}">Every check passed. Glance at the document, then approve.</p>
+                <p th:if="${v.name() == 'REVIEW'}">Compare these points with the document before you decide.</p>
+                <p th:if="${v.name() == 'BLOCKED'}">This cannot be approved unless the reading below is wrong and you correct it.</p>
+                <ul class="problems" th:unless="${assessment.problems().isEmpty()}">
+                    <li th:each="f : ${assessment.problems()}" th:class="${f.severity().name().toLowerCase()}">
+                        <span th:text="${f.message()}">Problem</span>
+                        <a th:if="${f.relatedId() != null}" th:href="@{/invoices/{id}(id=${f.relatedId()})}"
+                           th:text="'Open #' + ${f.relatedId()}">Open</a>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="verdict" th:if="${status == 'APPROVED' or status == 'REJECTED'}"
+                     th:classappend="${status == 'APPROVED' ? 'safe' : 'wait'}">
+                <h1 th:text="${status == 'APPROVED' ? 'Approved' : 'Rejected'}">Approved</h1>
+                <p th:text="${'By ' + invoice.decidedBy + ', ' + @display.moment(invoice.decidedAt)}">By</p>
+                <p th:if="${invoice.decisionNote}" th:text="${invoice.decisionNote}">Note</p>
+            </section>
+
+            <form th:if="${status != 'PROCESSING'}" id="fields" class="fields" method="post" autocomplete="off"
+                  th:action="@{/invoices/{id}/correct(id=${invoice.id})}">
+                <input type="hidden" name="version" th:value="${invoice.version}">
+                <input type="hidden" name="clerk" data-clerk>
+                <fieldset th:disabled="${!editable}">
+                    <legend>What was read</legend>
+                    <div class="grid">
+                        <label class="span" th:classappend="${assessment.problemsFor('vendorName').isEmpty() ? '' : 'flag'}">Supplier
+                            <input name="vendorName" maxlength="200" th:value="${data.vendorName()}"></label>
+                        <label th:classappend="${assessment.problemsFor('invoiceNumber').isEmpty() ? '' : 'flag'}">Invoice number
+                            <input name="invoiceNumber" maxlength="100" th:value="${data.invoiceNumber()}"></label>
+                        <label th:classappend="${assessment.problemsFor('documentType').isEmpty() ? '' : 'flag'}">Document type
+                            <select name="documentType">
+                                <option value="" th:selected="${data.documentType() == null}">Not known</option>
+                                <option th:each="t : ${documentTypes}" th:value="${t.name()}" th:text="${t.label}"
+                                        th:selected="${t == data.documentType()}">Invoice</option>
+                            </select></label>
+                        <label th:classappend="${assessment.problemsFor('invoiceDate').isEmpty() ? '' : 'flag'}">Invoice date
+                            <input type="date" name="invoiceDate" th:value="${data.invoiceDate()}"></label>
+                        <label th:classappend="${assessment.problemsFor('dueDate').isEmpty() ? '' : 'flag'}">Due date
+                            <input type="date" name="dueDate" th:value="${data.dueDate()}"></label>
+                    </div>
+
+                    <div class="table-wrap" th:classappend="${assessment.problemsFor('lines').isEmpty() ? '' : 'flag'}">
+                        <table class="lines">
+                            <caption>Line items</caption>
+                            <thead><tr><th>Description</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+                            <tbody id="lines">
+                            <tr th:each="l, n : ${lines}">
+                                <td><input th:name="|lines[${n.index}].description|" aria-label="Description" maxlength="500" th:value="${l.description()}"></td>
+                                <td><input th:name="|lines[${n.index}].quantity|" aria-label="Quantity" type="number" step="any" class="num" th:value="${@display.quantity(l.quantity())}"></td>
+                                <td><input th:name="|lines[${n.index}].unitPrice|" aria-label="Price" type="number" step="any" class="num" th:value="${@display.price(l.unitPrice())}"></td>
+                                <td><input th:name="|lines[${n.index}].amount|" aria-label="Amount" type="number" step="0.01" class="num" th:value="${l.amount()}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <button type="button" id="add-line" class="quiet" th:if="${editable}">Add a line</button>
+                    </div>
+
+                    <div class="totals">
+                        <label th:classappend="${assessment.problemsFor('currency').isEmpty() ? '' : 'flag'}">Currency
+                            <input name="currency" maxlength="3" pattern="[A-Za-z]{3}" title="Three letters, such as GBP" class="num" th:value="${data.currency()}"></label>
+                        <label th:classappend="${assessment.problemsFor('subtotal').isEmpty() ? '' : 'flag'}">Subtotal
+                            <input type="number" step="0.01" class="num" name="subtotal" th:value="${data.subtotal()}"></label>
+                        <label>Discount
+                            <input type="number" step="0.01" class="num" name="discount" th:value="${data.discount()}"></label>
+                        <label>Delivery
+                            <input type="number" step="0.01" class="num" name="shipping" th:value="${data.shipping()}"></label>
+                        <label th:classappend="${assessment.problemsFor('tax').isEmpty() ? '' : 'flag'}">Tax
+                            <input type="number" step="0.01" class="num" name="tax" th:value="${data.tax()}"></label>
+                        <label class="total" th:classappend="${assessment.problemsFor('total').isEmpty() ? '' : 'flag'}">Total
+                            <input type="number" step="0.01" class="num" name="total" th:value="${data.total()}"></label>
+                    </div>
+                    <button type="submit" id="save" th:if="${editable}">Save changes and check again</button>
+                </fieldset>
+            </form>
+
+            <form th:if="${editable}" id="decision" class="decision" method="post" aria-label="Decision">
+                <input type="hidden" name="version" th:value="${invoice.version}">
+                <label>Your name
+                    <input name="clerk" id="clerk" required maxlength="100" autocomplete="name" th:value="${clerk}"></label>
+                <label><span th:text="${status == 'IN_REVIEW' and assessment.verdict().name() == 'SAFE' ? 'Note (needed only to reject)' : 'What you checked, or why you are rejecting it'}">Note</span>
+                    <textarea name="note" id="note" rows="1" maxlength="500"></textarea></label>
+                <div class="actions">
+                    <button class="primary" type="submit" id="approve" th:if="${status == 'IN_REVIEW' and assessment.verdict().name() != 'BLOCKED'}"
+                            th:formaction="@{/invoices/{id}/approve(id=${invoice.id})}"
+                            th:data-note="${assessment.verdict().name() == 'REVIEW'}">Approve for payment</button>
+                    <button class="danger" type="submit" data-note="true" th:formaction="@{/invoices/{id}/reject(id=${invoice.id})}">Reject</button>
+                    <span id="unsaved" hidden>Save your changes before approving.</span>
+                </div>
+            </form>
+
+            <details class="checks" th:unless="${assessment.findings().isEmpty()}" th:open="${status == 'IN_REVIEW' and assessment.verdict().name() == 'SAFE'}">
+                <summary>Checks that passed, and notes</summary>
+                <ul>
+                    <li th:each="f : ${assessment.findings()}" th:if="${f.severity().name() == 'PASS'}" class="pass" th:text="${f.message()}">Passed</li>
+                    <li th:each="f : ${assessment.findings()}" th:if="${f.severity().name() == 'INFO'}" class="info" th:text="${f.message()}">Note</li>
+                </ul>
+            </details>
+
+            <details class="history">
+                <summary>History</summary>
+                <ol>
+                    <li th:each="e : ${detail.history()}">
+                        <b th:text="${e.action}">Uploaded</b> <span th:text="${e.actor + ', ' + @display.moment(e.happenedAt)}">who, when</span>
+                        <p th:text="${e.detail}">detail</p>
+                    </li>
+                </ol>
+                <p><a th:href="@{/invoices/{id}/data.json(id=${invoice.id})}">Structured data (JSON)</a></p>
+            </details>
+        </div>
+    </div>
+</main>
+<script th:inline="javascript">
+    const reading = /*[[${status == 'PROCESSING'}]]*/ false;
+    if (reading) setTimeout(() => location.reload(), 2500);
+
+    const fields = document.getElementById('fields');
+    const clerk = document.getElementById('clerk');
+    if (fields && clerk) {
+        const approve = document.getElementById('approve');
+        // Approval uses the saved values, so do not allow it while there are unsaved edits on screen.
+        fields.addEventListener('input', () => {
+            document.getElementById('unsaved').hidden = !approve;
+            if (approve) approve.disabled = true;
+        });
+        fields.addEventListener('submit', e => {
+            if (!clerk.reportValidity()) { e.preventDefault(); return; }
+            fields.querySelector('[data-clerk]').value = clerk.value;
+        });
+        document.getElementById('decision').addEventListener('submit', e => {
+            const note = document.getElementById('note');
+            note.setCustomValidity(e.submitter?.dataset.note === 'true' && !note.value.trim() ? 'Say what you checked, or why you are rejecting it.' : '');
+            if (!note.reportValidity()) e.preventDefault();
+        });
+        document.getElementById('note').addEventListener('input', e => e.target.setCustomValidity(''));
+        document.getElementById('add-line').addEventListener('click', () => {
+            const body = document.getElementById('lines');
+            const n = body.rows.length;
+            const cell = (name, label, attrs) => `<td><input name="lines[${n}].${name}" aria-label="${label}" ${attrs}></td>`;
+            body.insertAdjacentHTML('beforeend', '<tr>' + cell('description', 'Description', 'maxlength="500"')
+                + cell('quantity', 'Quantity', 'type="number" step="any" class="num"')
+                + cell('unitPrice', 'Price', 'type="number" step="any" class="num"')
+                + cell('amount', 'Amount', 'type="number" step="0.01" class="num"') + '</tr>');
+            body.rows[n].querySelector('input').focus();
+        });
+    }
+</script>
+</body>
+</html>

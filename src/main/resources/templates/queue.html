@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-GB" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Invoices')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="page">
+    <div th:replace="~{layout :: messages}"></div>
+
+    <form class="upload" method="post" enctype="multipart/form-data" th:action="@{/invoices}" id="upload">
+        <label for="files">
+            <strong>Add invoices</strong>
+            <span>Choose files or drop them here. PDF, JPEG or PNG, up to 10 MB each.</span>
+        </label>
+        <input type="file" id="files" name="files" multiple required accept=".pdf,.jpg,.jpeg,.png">
+        <button class="primary" type="submit">Upload</button>
+    </form>
+
+    <nav class="tabs" aria-label="Invoice lists">
+        <a th:href="@{/}" th:attr="aria-current=${show == 'open' ? 'page' : null}">To review <b th:text="${openCount}">0</b></a>
+        <a th:href="@{/(show='approved')}" th:attr="aria-current=${show == 'approved' ? 'page' : null}">Approved <b th:text="${approvedCount}">0</b></a>
+        <a th:href="@{/(show='rejected')}" th:attr="aria-current=${show == 'rejected' ? 'page' : null}">Rejected <b th:text="${rejectedCount}">0</b></a>
+    </nav>
+
+    <section class="export" th:if="${show == 'approved' and approvedCount > 0}">
+        <p class="message done" th:if="${newBatch}">Export ready.
+            <a th:href="@{/exports/{b}.csv(b=${newBatch})}">Download the CSV file</a></p>
+        <form method="post" th:action="@{/exports}" th:if="${exportable > 0}">
+            <button class="primary" type="submit"
+                    th:text="${exportable == 1 ? 'Export 1 new invoice' : 'Export ' + exportable + ' new invoices'}">Export</button>
+            <span>Each approved invoice is exported once, so it cannot reach the payment system twice.</span>
+        </form>
+        <p th:if="${exportable == 0}">Everything approved has been exported.</p>
+        <details th:if="${!batches.isEmpty()}">
+            <summary>Earlier exports</summary>
+            <ul><li th:each="b : ${batches}"><a th:href="@{/exports/{b}.csv(b=${b})}" th:text="${b}">batch</a></li></ul>
+        </details>
+    </section>
+
+    <p class="empty" th:if="${invoices.isEmpty()}"
+       th:text="${show == 'open' ? 'Nothing is waiting. Upload an invoice to start.' : 'Nothing here yet.'}">Empty</p>
+
+    <div class="table-wrap" th:unless="${invoices.isEmpty()}">
+        <table class="queue">
+            <thead><tr><th>Result</th><th>Supplier</th><th>Invoice number</th><th>Date</th><th class="num">Total</th><th>File</th></tr></thead>
+            <tbody>
+            <tr th:each="i : ${invoices}">
+                <td><th:block th:replace="~{layout :: verdict(${i})}"></th:block></td>
+                <td><a th:href="@{/invoices/{id}(id=${i.id})}"
+                       th:text="${i.data.vendorName() ?: 'Open invoice #' + i.id}">Supplier</a></td>
+                <td th:text="${i.data.invoiceNumber() ?: '—'}">1</td>
+                <td th:text="${@display.day(i.data.invoiceDate())}">1 Dec</td>
+                <td class="num" th:text="${@display.money(i.data.total(), i.data.currency())}">1.00</td>
+                <td class="file" th:text="${i.originalFilename}">file.pdf</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<script th:inline="javascript">
+    const reading = /*[[${reading}]]*/ false;
+    const files = document.getElementById('files');
+    // Refresh while the AI is reading, unless the clerk is in the middle of choosing files.
+    if (reading) setInterval(() => { if (!files.files.length) location.reload(); }, 4000);
+    document.getElementById('upload').addEventListener('submit', e => {
+        const button = e.target.querySelector('button');
+        button.disabled = true;
+        button.textContent = 'Uploading…';
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en-GB" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Problem')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="page">
+    <h1 th:text="${status == 404 ? 'We could not find that' : 'Something went wrong'}">Something went wrong</h1>
+    <p th:text="${status == 404 ? 'The invoice or export does not exist.' : 'Nothing was approved. Go back and try again.'}">Try again.</p>
+    <p><a th:href="@{/}">All invoices</a></p>
+</main>
+</body>
+</html>
