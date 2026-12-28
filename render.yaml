@@ -1,0 +1,16 @@
+# Render reads this file when you choose New > Blueprint. It asks you for each "sync: false" value.
+services:
+  - type: web
+    name: invoice-check
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL # jdbc:postgresql://HOST/DATABASE?sslmode=require
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
