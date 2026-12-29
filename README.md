@@ -2,9 +2,10 @@
 
 Invoice Check reads a supplier invoice with AI, then uses plain rules to tell a clerk whether it is **safe to approve**, **needs a human look** or **should not be paid**.
 
-- Live demo: _link to add after deployment_
 - [Questions and assumptions](docs/QUESTIONS_AND_ASSUMPTIONS.md)
 - [Verification log](docs/VERIFICATION_LOG.md)
+
+![The list of invoices, each marked safe to approve, needs a human look, or do not pay](docs/images/queue.png)
 
 ## The problem, in my words
 
@@ -14,9 +15,15 @@ So the tool has two jobs: copy the data, and show which copies can be relied on.
 
 ## Questions I asked (and the answers), and questions I'd still ask
 
-_To complete: add each question sent through the challenge page, and its answer._
+I have no answers from the council, so nothing below is presented as one. These are the questions I'd still ask, and what I assumed so the work could go on:
 
-The questions that would change the design most, and what I assumed meanwhile, are in [Questions and assumptions](docs/QUESTIONS_AND_ASSUMPTIONS.md).
+1. **How was the invoice paid twice: the same file, a re-sent copy, or typed in twice?** I assumed any of these, so the tool refuses the same file and matches re-sent copies by supplier and invoice number.
+2. **Which payment system do you use, and what can it import?** I assumed a CSV file with one row per invoice.
+3. **How many invoices are scans, photos or handwritten?** I assumed most are digital PDFs. If most are scans, sending every scan to a person saves too little time.
+4. **Who may approve, and when is a second person needed?** I assumed any clerk may, and that anything over £5,000 needs a closer look.
+5. **May invoices go to an outside AI service?** I assumed not yet, so this demo is for made-up invoices only.
+
+Four more questions, and what each answer would change, are in [Questions and assumptions](docs/QUESTIONS_AND_ASSUMPTIONS.md).
 
 ## Assumptions I made
 
@@ -64,12 +71,15 @@ The AI never decides. Its answer is treated as unproven, and these rules judge i
 | Our own reading of the printed date matches the AI's | Human look |
 | Scan or photo, foreign currency, over the limit, old or future date, or a field the AI found unclear | Human look |
 
+![A re-sent copy blocked as a duplicate, although its number and supplier name are written differently](docs/images/duplicate.png)
+
 **Design choices**
 
 - **Rules instead of an AI confidence score.** A model can be confidently wrong. "The parts add up to 1,497.60, but the total says 1,947.60" is something a clerk can check.
 - **Digital PDFs are checked against their own text.** That text does not come from the AI, so a match is independent evidence.
 - **Scans are never marked safe.** They have no such text. This costs clerk time, and I chose that over a false "safe".
 - **Duplicates are stopped twice.** The rules warn the clerk, and a unique column in the database refuses a second approval even if two clerks click together.
+- **A second AI model as backup.** In testing, the newest Gemini models were often overloaded. If the first model is busy, the next try goes to the second, and the history shows which one read the invoice.
 - **Spring Boot with server-rendered pages.** It is one application to run and deploy, with little JavaScript.
 
 **Deploying (Render and Neon, both free)**
@@ -84,6 +94,7 @@ Tables are created on first start. A free Render server sleeps when idle, so the
 
 - **No login.** The clerk types their name, so the history is not proof of who acted. A real deployment needs the council's sign-in.
 - **Not for real invoices yet.** Google may use free-tier content to improve its products. A real deployment needs a paid tier and a data agreement.
+- **The free tier is slow in bulk.** The main model allowed 5 reads a minute when I tested. 12 invoices took 77 seconds, using both models.
 - **"Safe" means the reading is consistent, not that the bill is genuine.** It does not check purchase orders, delivery or changed bank details.
 - **The PDF text check proves a number is on the page, not that it is in the right place.** The sums usually catch a mix-up, but not always.
 - **A supplier who reuses invoice numbers each year** will be blocked as a duplicate, and there is no supervisor override.
@@ -94,14 +105,21 @@ Tables are created on first start. A free Render server sleeps when idle, so the
 - `mvn test` runs automated tests of the rules, the Gemini connection (with canned replies) and the whole journey from upload to export.
 - `mvn test -Plive` sends 12 sample invoices to the real AI and compares every field with [`samples/expected.json`](samples/expected.json). It fails if a wrong reading is ever marked safe.
 
+| Real AI, 12 samples | Main model | Backup model |
+|---|---|---|
+| Fields read correctly | 100 of 101 | 98 of 101 |
+| Correct result shown | 12 of 12 | 11 of 12 |
+| Wrong readings marked safe | 0 | 0 |
+
+The backup's one wrong result was a good invoice sent for a human look. These samples are made up and few, so this does not predict accuracy on real invoices.
+
 Results, including what went wrong, are in the [verification log](docs/VERIFICATION_LOG.md).
 
 ## How I used AI tools
 
 - **In the product:** Google Gemini reads the documents. It has no say in the result.
-- **To build it:** I used Claude Code to write most of the code, tests, sample invoices and first drafts of these documents. I chose the stack, the AI service and the hosting.
-
-_To complete: what you reviewed, tested and changed yourself._
+- **To build it:** I used Claude Code to write most of the code, tests, sample invoices and these documents. I chose the stack, the AI service and the hosting.
+- **To check it:** AI-written code can look right and be wrong, so I relied on evidence: automated tests, and sample invoices whose right answers were fixed before the AI read them. The mistakes this found are in the verification log.
 
 ## What I'd do next with more time
 
@@ -110,4 +128,6 @@ _To complete: what you reviewed, tested and changed yourself._
 3. Match against purchase orders and the supplier list, and warn when bank details change.
 4. Read scans a second time with a different method, so good scans can earn "safe".
 
-## Demo: <link to a 3–5 minute video>
+## Demo
+
+_Video link to be added._
