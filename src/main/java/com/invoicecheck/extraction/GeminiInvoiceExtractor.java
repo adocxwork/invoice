@@ -72,57 +72,58 @@ public class GeminiInvoiceExtractor implements InvoiceExtractor {
     }
 
     @Override
-    public String modelName() {
-        return settings.model();
-    }
-
-    @Override
     public Extraction extract(byte[] content, String contentType) {
         if (settings.apiKey() == null || settings.apiKey().isBlank()) {
             throw new ExtractionException("The AI service is not set up: GEMINI_API_KEY is missing. "
                     + "You can still type the fields in by hand.");
         }
-        var response = callWithRetry(requestBody(content, contentType));
-        var answer = answerText(response);
+        var reply = callWithRetry(content, contentType);
+        var answer = answerText(reply.body());
         try {
-            return new Extraction(json.readValue(answer, ExtractedInvoice.class), answer);
+            return new Extraction(json.readValue(answer, ExtractedInvoice.class), answer, reply.model());
         } catch (JacksonException e) {
             throw new ExtractionException("The AI's answer was not in the expected form. Try again.", e);
         }
     }
 
-    private Map<String, Object> requestBody(byte[] content, String contentType) {
+    private Map<String, Object> requestBody(String model, byte[] content, String contentType) {
         var document = new LinkedHashMap<String, Object>();
         document.put("type", contentType.equals(MediaType.APPLICATION_PDF_VALUE) ? "document" : "image");
         document.put("data", Base64.getEncoder().encodeToString(content));
         document.put("mime_type", contentType);
         document.put("resolution", "high");
         return Map.of(
-                "model", settings.model(),
+                "model", model,
                 "store", false,
                 "system_instruction", INSTRUCTIONS,
                 "input", List.of(document, Map.of("type", "text", "text", "Copy the data from this document.")),
                 "response_format", Map.of("type", "text", "mime_type", "application/json", "schema", schema()));
     }
 
-    /** Only busy, rate-limit and network errors are worth another try. */
-    private JsonNode callWithRetry(Map<String, Object> body) {
+    private record Reply(String model, JsonNode body) {
+    }
+
+    /** Only busy, rate-limit and network errors are worth another try. Each try moves on to the next model. */
+    private Reply callWithRetry(byte[] content, String contentType) {
         for (int attempt = 0; ; attempt++) {
+            var model = settings.models().get(attempt % settings.models().size());
             try {
-                return http.post().uri("/v1beta/interactions")
+                var response = http.post().uri("/v1beta/interactions")
                         .header("x-goog-api-key", settings.apiKey())
                         .header("Api-Revision", API_REVISION)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body(body)
+                        .body(requestBody(model, content, contentType))
                         .retrieve()
                         .body(JsonNode.class);
+                return new Reply(model, response);
             } catch (RestClientResponseException e) {
-                log.warn("Gemini returned {} on attempt {}: {}", e.getStatusCode(), attempt + 1, e.getResponseBodyAsString());
+                log.warn("{} returned {} on attempt {}: {}", model, e.getStatusCode(), attempt + 1,
+                        e.getResponseBodyAsString());
                 if (!isTemporary(e.getStatusCode()) || attempt >= waits.size()) {
                     throw new ExtractionException(explain(e.getStatusCode()), e);
                 }
             } catch (ResourceAccessException e) {
-                log.warn("Could not reach Gemini on attempt {}: {}", attempt + 1, String.valueOf(e.getCause()));
+                log.warn("Could not reach {} on attempt {}: {}", model, attempt + 1, String.valueOf(e.getCause()));
                 if (attempt >= waits.size()) {
                     throw new ExtractionException("The AI service could not be reached. Try again in a few minutes.", e);
                 }

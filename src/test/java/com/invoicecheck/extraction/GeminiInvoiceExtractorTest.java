@@ -62,12 +62,14 @@ class GeminiInvoiceExtractorTest {
     }
 
     @Test
-    void triesAgainWhenTheServiceIsBusy() {
+    void movesToTheNextModelWhenTheFirstIsBusy() {
         server.expect(ExpectedCount.once(), requestTo("https://gemini.test/v1beta/interactions"))
+                .andExpect(jsonPath("$.model").value("first"))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
         server.expect(ExpectedCount.once(), requestTo("https://gemini.test/v1beta/interactions"))
+                .andExpect(jsonPath("$.model").value("second"))
                 .andRespond(withSuccess(reply("completed", ANSWER), MediaType.APPLICATION_JSON));
-        assertThat(extractor("key").extract(new byte[] {1}, "image/png").invoice().vendorName()).contains("Acme");
+        assertThat(extractor("key").extract(new byte[] {1}, "image/png").model()).isEqualTo("second");
         server.verify();
     }
 
@@ -101,7 +103,7 @@ class GeminiInvoiceExtractorTest {
     }
 
     private GeminiInvoiceExtractor extractor(String key) {
-        return new GeminiInvoiceExtractor(builder.build(), new AppProperties.Gemini(key, "model", "unused"), json,
+        return new GeminiInvoiceExtractor(builder.build(), new AppProperties.Gemini(key, List.of("first", "second"), "unused"), json,
                 List.of(Duration.ofMillis(1)));
     }
 

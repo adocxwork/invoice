@@ -103,6 +103,13 @@ class InvoiceCheckerTest {
     }
 
     @Test
+    void aStatementListingSeveralInvoicesIsNotAskedToBeSplit() {
+        type = DocumentType.STATEMENT;
+        invoiceCount = 3;
+        assertThat(assess().problems()).hasSize(1);
+    }
+
+    @Test
     void severalInvoicesInOneFileNeedALook() {
         invoiceCount = 2;
         assertProblem(Verdict.REVIEW, "The file seems to hold 2 invoices");

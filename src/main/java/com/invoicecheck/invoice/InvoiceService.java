@@ -57,13 +57,13 @@ public class InvoiceService {
         return invoice.getId();
     }
 
-    public void recordReading(Long id, Extraction extraction, String model) {
+    public void recordReading(Long id, Extraction extraction) {
         var invoice = find(id);
         var read = extraction.invoice();
         invoice.recordReading(read.toData(), read.toLines(), read.toInvoiceCount(), read.toUnclearFields(),
-                model, extraction.rawResponse());
+                extraction.model(), extraction.rawResponse());
         var assessment = recheck(invoice);
-        log(invoice, SYSTEM, "Read by AI", model + ". Result: " + assessment.verdict().getLabel());
+        log(invoice, SYSTEM, "Read by AI", extraction.model() + ". Result: " + assessment.verdict().getLabel());
         recheckOthers(id);
     }
 

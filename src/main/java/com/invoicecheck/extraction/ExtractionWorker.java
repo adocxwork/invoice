@@ -43,7 +43,7 @@ public class ExtractionWorker {
     private synchronized void save(Long invoiceId, InvoiceExtractor.Extraction extraction) {
         for (int attempt = 1; ; attempt++) {
             try {
-                invoices.recordReading(invoiceId, extraction, extractor.modelName());
+                invoices.recordReading(invoiceId, extraction);
                 return;
             } catch (OptimisticLockingFailureException e) {
                 if (attempt == 3) {

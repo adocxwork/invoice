@@ -17,11 +17,13 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import tools.jackson.databind.JsonNode;
@@ -38,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
         "spring.datasource.username=sa", "spring.datasource.password="})
 class LiveAccuracyTest {
 
-    /** Reads one at a time and in order, so invoice 01 is known before its copy, 04, arrives. */
+    /** Four at a time. Uploads are still in order, so invoice 04 is known to be the later copy of 01. */
     @TestBean(name = "extractionExecutor")
     private Executor extractionExecutor;
     /** Fixed so the samples never become "too old". */
@@ -53,7 +55,7 @@ class LiveAccuracyTest {
     private JsonMapper json;
 
     static Executor extractionExecutor() {
-        return new SyncTaskExecutor();
+        return Executors.newFixedThreadPool(4);
     }
 
     static Clock clock() {
@@ -65,12 +67,23 @@ class LiveAccuracyTest {
 
     @Test
     void readEverySample() throws Exception {
-        var report = new StringBuilder("| File | Fields right | Misread | Verdict | Expected | Reasons given |\n|---|---|---|---|---|---|\n");
+        var report = new StringBuilder("| File | Model | Fields right | Misread | Verdict | Expected | Reasons given |\n|---|---|---|---|---|---|---|\n");
         var unsafe = new ArrayList<String>();
         var unread = new ArrayList<String>();
-        for (var expected : json.readTree(Files.readString(Path.of("samples/expected.json")))) {
+        var samples = json.readTree(Files.readString(Path.of("samples/expected.json")));
+        var ids = new ArrayList<Long>();
+        for (var expected : samples) {
             var file = expected.get("file").asString();
-            var detail = service.detail(intake.accept(file, Files.readAllBytes(Path.of("samples", file))));
+            ids.add(intake.accept(file, Files.readAllBytes(Path.of("samples", file))));
+        }
+        var reading = (ExecutorService) extractionExecutor;
+        reading.shutdown();
+        assertThat(reading.awaitTermination(10, TimeUnit.MINUTES)).as("finished in time").isTrue();
+
+        for (int i = 0; i < ids.size(); i++) {
+            var expected = samples.get(i);
+            var file = expected.get("file").asString();
+            var detail = service.detail(ids.get(i));
             if (detail.invoice().getStatus() == InvoiceStatus.FAILED) {
                 unread.add(file + ": " + detail.invoice().getFailureReason());
                 continue;
@@ -82,7 +95,8 @@ class LiveAccuracyTest {
             if (verdict.equals("SAFE") && (!mistakes.isEmpty() || !expected.get("verdict").asString().equals("SAFE"))) {
                 unsafe.add(file);
             }
-            report.append("| %s | %d of %d | %s | %s | %s | %s |%n".formatted(file, fieldsRight - rightBefore,
+            report.append("| %s | %s | %d of %d | %s | %s | %s | %s |%n".formatted(file,
+                    detail.invoice().getAiModel(), fieldsRight - rightBefore,
                     fieldsChecked - checkedBefore, mistakes.isEmpty() ? "none" : String.join("; ", mistakes), verdict,
                     expected.get("verdict").asString(),
                     String.join("; ", detail.assessment().problems().stream().map(Finding::message).toList())));

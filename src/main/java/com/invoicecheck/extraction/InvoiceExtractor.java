@@ -5,8 +5,7 @@ public interface InvoiceExtractor {
 
     Extraction extract(byte[] content, String contentType);
 
-    String modelName();
-
-    record Extraction(ExtractedInvoice invoice, String rawResponse) {
+    /** @param model the AI model that gave this answer */
+    record Extraction(ExtractedInvoice invoice, String rawResponse, String model) {
     }
 }

@@ -74,19 +74,11 @@ class ReviewFlowTest {
         @Bean
         @Primary
         InvoiceExtractor pretendExtractor() {
-            return new InvoiceExtractor() {
-                @Override
-                public Extraction extract(byte[] content, String contentType) {
-                    if (answer == null) {
-                        throw new ExtractionException("The AI service's usage limit is reached.");
-                    }
-                    return new Extraction(answer, "{}");
+            return (content, contentType) -> {
+                if (answer == null) {
+                    throw new ExtractionException("The AI service's usage limit is reached.");
                 }
-
-                @Override
-                public String modelName() {
-                    return "pretend";
-                }
+                return new InvoiceExtractor.Extraction(answer, "{}", "pretend");
             };
         }
     }

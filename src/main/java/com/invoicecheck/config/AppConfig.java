@@ -32,7 +32,7 @@ public class AppConfig {
     RestClient geminiRestClient(AppProperties properties) {
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         var factory = new JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(120));
+        factory.setReadTimeout(Duration.ofSeconds(45));
         return RestClient.builder().requestFactory(factory).baseUrl(properties.gemini().baseUrl()).build();
     }
 }

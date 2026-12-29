@@ -70,7 +70,8 @@ public class InvoiceChecker {
         } else {
             findings.add(Finding.pass("documentType", "The document is an invoice"));
         }
-        if (invoice.getInvoiceCount() > 1) {
+        // A statement lists several invoices, but there is nothing to split.
+        if ((type == null || type == DocumentType.INVOICE) && invoice.getInvoiceCount() > 1) {
             findings.add(Finding.warn(null, "The file seems to hold " + invoice.getInvoiceCount()
                     + " invoices and only the first was read. Split it and upload each one"));
         }
