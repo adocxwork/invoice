@@ -130,15 +130,14 @@ Results, including what went wrong, are in the [verification log](docs/VERIFICAT
 3. Match against purchase orders and the supplier list, and warn when bank details change.
 4. Read scans a second time with a different method, so good scans can earn "safe".
 
-## Demo: [2-minute video](https://drive.google.com/file/d/1GJ_1mx5UvHrpITUT4E2FR04loClhKVzz/view?usp=sharing)
-
-The video has no sound. What it shows:
+## Demo: [4-minute video](https://drive.google.com/file/d/17Mpuhtx_ImFMjXm0gxcaOse_GynjB_Fe/view?usp=sharing)
 
 | Time | What happens |
 |---|---|
-| 0:15 | A clean invoice is uploaded and comes back **safe to approve** |
-| 0:36 | A re-sent copy of it is uploaded and marked **do not pay** |
-| 0:51 | An invoice whose total does not add up **needs a human look**, with the reason |
-| 1:09 | So does a handwritten photo |
-| 1:36 | The first invoice is approved, with its passed checks listed |
-| 1:51 | The copy has no approve button, so it is rejected |
+| 0:42 | A clean invoice is uploaded and comes back **safe to approve**, with its passed checks, history and structured data |
+| 1:21 | A re-sent copy of it is marked **do not pay**, with no approve button |
+| 1:48 | An invoice whose total does not add up **needs a human look**, with the reason |
+| 2:24 | So does a handwritten photo |
+| 2:48 | The copy is rejected with a note |
+| 3:03 | The first invoice is approved |
+| 3:15 | The approved invoice is exported and the CSV file is opened |
