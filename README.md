@@ -119,9 +119,10 @@ Results, including what went wrong, are in the [verification log](docs/VERIFICAT
 
 ## How I used AI tools
 
+- **My part:** I chose the stack, the AI service and the hosting plan, and ran the finished tool myself from upload to export, as the demo shows.
+- **As a coding agent:** I worked with Claude Code on the code, tests, sample invoices and documents.
 - **In the product:** Google Gemini reads the documents. It has no say in the result.
-- **To build it:** I used Claude Code to write most of the code, tests, sample invoices and these documents. I chose the stack, the AI service and the hosting.
-- **To check it:** AI-written code can look right and be wrong, so I relied on evidence: automated tests, and sample invoices whose right answers were fixed before the AI read them. The mistakes this found are in the verification log.
+- **Checking the AI's work:** AI-written code can look right and be wrong, so it had to pass automated tests, and sample invoices whose right answers were fixed before the AI read them. The mistakes this found are in the verification log.
 
 ## What I'd do next with more time
 
