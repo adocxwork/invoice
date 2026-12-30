@@ -37,6 +37,8 @@ No wrong reading was marked safe by either model.
 
 I also uploaded all 12 files at once to the packaged app, with both models switched on. All were read in 77 seconds: 98 of 101 fields right, 11 of 12 expected results, and nothing wrong marked safe. The mistakes were the ones above for samples 08, 10 and 12. I then approved 01, tried to approve its copy 04, which was refused, and exported a CSV holding only 01.
 
+**Repeat run, later the same day:** I ran a fresh copy of the GitHub repository and uploaded the 12 files again. The main model had reached its free limit of 20 reads a day, so the backup read all 12, in 49 seconds: 97 of 101 fields right, 11 of 12 expected results, and nothing wrong marked safe. It made the backup's three mistakes listed above, and also left the total blank on sample 08. I then corrected the missing currency on sample 10, which turned it "safe", approved it and exported it.
+
 **Limits of these numbers:** 12 made-up invoices is a small and easy test. An AI can answer differently each time, and Google can change a model behind the same name. During testing, the error messages for `gemini-3.5-flash` mentioned `gemini-3.6-flash`.
 
 ## 2. Rules, pages and database
@@ -65,6 +67,7 @@ I also ran the app against Postgres 18 with a stand-in for the AI, using samples
 | The review page was too wide on a phone | Checking at phone size | Layout fixed |
 | The first AI model, `gemini-helium`, was overloaded. Requests failed or hung for two minutes, so the first full test had to be stopped | First run with the real AI | Changed the main model, added a backup model, and cut the wait from 120 to 45 seconds |
 | A statement of account told the clerk to "split it" into separate invoices | Backup model on sample 08 | That advice is now only shown for invoices, and a test covers it |
+| In a narrow window, prices and amounts lost their last digits (18.50 showed as "18.") | Using the page at 1024 pixels wide | Wider number columns, checked at four widths from phone to desktop |
 
 ## 4. Not tested
 

@@ -84,6 +84,8 @@ The AI never decides. Its answer is treated as unproven, and these rules judge i
 
 **Deploying (Render and Neon, both free)**
 
+There is no live link: the demo is a video. The deployment files are included, but I have not tested them.
+
 1. Create a Neon project and copy its host, database, user and password.
 2. In Render, choose New > Blueprint and pick this repository. It reads `render.yaml`.
 3. Fill in `GEMINI_API_KEY`, `DATABASE_URL` (`jdbc:postgresql://HOST/DATABASE?sslmode=require`), `DATABASE_USERNAME` and `DATABASE_PASSWORD`.
@@ -94,7 +96,7 @@ Tables are created on first start. A free Render server sleeps when idle, so the
 
 - **No login.** The clerk types their name, so the history is not proof of who acted. A real deployment needs the council's sign-in.
 - **Not for real invoices yet.** Google may use free-tier content to improve its products. A real deployment needs a paid tier and a data agreement.
-- **The free tier is slow in bulk.** The main model allowed 5 reads a minute when I tested. 12 invoices took 77 seconds, using both models.
+- **The free tier is too small for real use.** The main model allowed 5 reads a minute and 20 a day when I tested. After that, the less accurate backup model does the reading. 12 invoices took about a minute.
 - **"Safe" means the reading is consistent, not that the bill is genuine.** It does not check purchase orders, delivery or changed bank details.
 - **The PDF text check proves a number is on the page, not that it is in the right place.** The sums usually catch a mix-up, but not always.
 - **A supplier who reuses invoice numbers each year** will be blocked as a duplicate, and there is no supervisor override.
@@ -111,7 +113,7 @@ Tables are created on first start. A free Render server sleeps when idle, so the
 | Correct result shown | 12 of 12 | 11 of 12 |
 | Wrong readings marked safe | 0 | 0 |
 
-The backup's one wrong result was a good invoice sent for a human look. These samples are made up and few, so this does not predict accuracy on real invoices.
+The backup's one wrong result was a good invoice sent for a human look. A later run, read entirely by the backup, got 97 of 101 fields right and still marked nothing wrong as safe. These samples are made up and few, so this does not predict accuracy on real invoices.
 
 Results, including what went wrong, are in the [verification log](docs/VERIFICATION_LOG.md).
 
@@ -128,6 +130,15 @@ Results, including what went wrong, are in the [verification log](docs/VERIFICAT
 3. Match against purchase orders and the supplier list, and warn when bank details change.
 4. Read scans a second time with a different method, so good scans can earn "safe".
 
-## Demo
+## Demo: [2-minute video](https://drive.google.com/file/d/1GJ_1mx5UvHrpITUT4E2FR04loClhKVzz/view?usp=sharing)
 
-_Video link to be added._
+The video has no sound. What it shows:
+
+| Time | What happens |
+|---|---|
+| 0:15 | A clean invoice is uploaded and comes back **safe to approve** |
+| 0:36 | A re-sent copy of it is uploaded and marked **do not pay** |
+| 0:51 | An invoice whose total does not add up **needs a human look**, with the reason |
+| 1:09 | So does a handwritten photo |
+| 1:36 | The first invoice is approved, with its passed checks listed |
+| 1:51 | The copy has no approve button, so it is rejected |

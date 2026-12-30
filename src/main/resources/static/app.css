@@ -89,7 +89,12 @@ fieldset:disabled input, fieldset:disabled select { background: #f6f8f9; border-
 .flag > input, .flag > select, .flag .lines input { border: 2px solid #c77700; background: #fffaf0; }
 .lines caption { text-align: left; font-weight: 600; }
 .lines th, .lines td { padding: 3px 6px 3px 0; }
-.lines th:first-child { width: 48%; }
+.lines th:first-child { width: 39%; }
+.lines th:nth-child(2) { width: 17%; }
+.lines th:nth-child(3), .lines th:nth-child(4) { width: 22%; }
+/* The up and down arrows hid the last digits, and could change an amount by accident. */
+input[type=number] { appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .totals { margin: 14px 0 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
 .totals .total { font-weight: 700; color: var(--ink); }
 .totals .total input { font-weight: 700; }
